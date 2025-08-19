@@ -2,7 +2,6 @@
 Shared configuration utilities
 """
 
-import os
 from typing import Optional
 from pydantic_settings import BaseSettings
 from pydantic import Field
@@ -13,6 +12,9 @@ class ApplicationConfig(BaseSettings):
     
     # OpenAI settings
     openai_api_key: str = Field(default="demo-key", env="OPENAI_API_KEY")
+    
+    # Anthropic settings
+    anthropic_api_key: Optional[str] = Field(default=None, env="ANTHROPIC_API_KEY")
     
     # Application settings
     app_name: str = Field(default="Brand Identity Generator", env="APP_NAME")

@@ -1,6 +1,6 @@
 import time
 from domain.brand_identity.aggregates import BrandIdentityAggregate
-from infrastructure.agents import AgentManager, AgentType, BrandRequest
+from infrastructure.agents.brand_identity.brand_identity_agent import BrandIdentityAgent, BrandRequest
 from .dtos import GenerateBrandRequest, BrandIdentityOutput, BrandGenerationResponse
 from common.exceptions import BusinessRuleError, LLMServiceError
 from common.logging import ApplicationLogger
@@ -9,12 +9,16 @@ from common.logging import ApplicationLogger
 class BrandGenerationService:
     """
     Brand Identity Generation Service
-    Uses hybrid AI agent (Pydantic AI + DSPy) by default for optimal results
+    Uses specialized BrandIdentityAgent (Pydantic AI + DSPy hybrid) for optimal results
+    
+    Future: Can be extended to use multiple specialized agents:
+    - LogoDesignAgent, WebsiteContentAgent, SocialMediaAgent, etc.
     """
     
-    def __init__(self, agent_type: AgentType = AgentType.BRAND_IDENTITY):
-        self.agent_manager = AgentManager(agent_type)
-        self.agent_type = agent_type
+    def __init__(self, model: str = "gpt-4o-mini"):
+        # Direct agent usage - simpler and more explicit
+        self.brand_agent = BrandIdentityAgent(model=model)
+        self.model = model
         self.logger = ApplicationLogger.get_logger(__name__)
     
     async def generate_brand_identity(self, request: GenerateBrandRequest) -> BrandGenerationResponse:
@@ -23,7 +27,7 @@ class BrandGenerationService:
         """
         start_time = time.time()
         
-        agent_name = self.agent_manager.get_agent_info()["name"]
+        agent_name = self.brand_agent.get_agent_name()
         self.logger.info(f"Starting brand generation for {request.company_name} in {request.industry} using {agent_name}")
         
         try:
@@ -74,12 +78,12 @@ class BrandGenerationService:
         
         # Generate complete brand identity with specialized agent
         brand_start = time.time()
-        brand_result = await self.agent_manager.generate_brand_identity(request)
+        brand_result = await self.brand_agent.generate_brand_identity(request)
         brand_duration = (time.time() - brand_start) * 1000
         
         ApplicationLogger.log_service_call(
             self.logger, "BrandIdentityAgent", "generate_brand_identity", brand_duration, True,
-            {"company": request.company_name, "industry": request.industry, "agent_type": self.agent_type.value}
+            {"company": request.company_name, "industry": request.industry, "model": self.model}
         )
         
         # Set the generated data on the aggregate
@@ -111,5 +115,5 @@ class BrandGenerationService:
         return BrandGenerationResponse(
             success=True,
             brand_identity=brand_output,
-            message=f"Successfully generated brand identity for {request.company_name} using {self.agent_type.value} agent"
+            message=f"Successfully generated brand identity for {request.company_name} using {self.model} model"
         )

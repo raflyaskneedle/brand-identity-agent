@@ -7,6 +7,15 @@ import dspy
 from typing import Optional
 from pydantic import BaseModel
 from pydantic_ai import Agent
+from pydantic_ai.models.openai import OpenAIModel
+try:
+    from pydantic_ai.models.anthropic import AnthropicModel
+    from pydantic_ai.models.fallback import FallbackModel
+    ANTHROPIC_AVAILABLE = True
+except ImportError:
+    AnthropicModel = None
+    FallbackModel = None
+    ANTHROPIC_AVAILABLE = False
 
 from ..core.base_agent import BaseAgent
 from application.brand_generation.dtos import BrandIdentityOutput
@@ -50,10 +59,12 @@ class BrandIdentityAgent(BaseAgent):
     This agent is specifically designed for brand identity generation
     """
     
-    def __init__(self, model: str = "gpt-4o-mini"):
-        # Model defined in code, only API key from environment
+    def __init__(self, model: str = "gpt-4o-mini", anthropic_model: str = "claude-3-5-sonnet-latest"):
+        # Model configuration
         self.model_name = model
-        self.api_key = config.openai_api_key
+        self.anthropic_model_name = anthropic_model
+        self.openai_api_key = config.openai_api_key
+        self.anthropic_api_key = config.anthropic_api_key
         self.logger = ApplicationLogger.get_logger(__name__)
         
         # Initialize both DSPy and Pydantic AI
@@ -61,15 +72,32 @@ class BrandIdentityAgent(BaseAgent):
         self._setup_pydantic_ai()
     
     def _setup_dspy(self):
-        """Setup DSPy for optimized prompt generation"""
+        """Setup DSPy for optimized prompt generation with fallback support"""
         try:
-            # Configure DSPy with API key from environment
-            lm = dspy.LM(
+            # Primary OpenAI language model
+            primary_lm = dspy.LM(
                 model=f"openai/{self.model_name}", 
-                max_tokens=1000,
-                api_key=self.api_key
+                max_tokens=1000
             )
-            dspy.configure(lm=lm)
+            
+            # Setup fallback language model if Anthropic is available
+            if ANTHROPIC_AVAILABLE and self.anthropic_api_key:
+                fallback_lm = dspy.LM(
+                    model=f"anthropic/{self.anthropic_model_name}",
+                    max_tokens=1000
+                )
+                # Store both for potential manual fallback
+                self.primary_lm = primary_lm
+                self.fallback_lm = fallback_lm
+                self.logger.info(f"DSPy fallback models configured: {self.model_name} -> {self.anthropic_model_name}")
+            else:
+                self.primary_lm = primary_lm
+                self.fallback_lm = None
+                if not ANTHROPIC_AVAILABLE:
+                    self.logger.warning("DSPy fallback disabled - Anthropic not available")
+            
+            # Configure primary model
+            dspy.configure(lm=primary_lm)
             
             # Initialize DSPy modules with Chain of Thought for better reasoning
             self.color_generator = dspy.ChainOfThought(BrandColorGeneration)
@@ -83,12 +111,52 @@ class BrandIdentityAgent(BaseAgent):
             self.color_generator = dspy.Predict(BrandColorGeneration)
             self.tagline_generator = dspy.Predict(BrandTaglineGeneration)
     
-    def _setup_pydantic_ai(self):
-        """Setup Pydantic AI for structured output validation"""
+    def _try_dspy_with_fallback(self, generator, **kwargs):
+        """Try DSPy generation with fallback to Anthropic model if available"""
         try:
+            # Try primary model first
+            return generator(**kwargs)
+        except Exception as e:
+            if self.fallback_lm:
+                self.logger.warning(f"Primary DSPy model failed: {e}, trying fallback")
+                try:
+                    # Temporarily switch to fallback model
+                    original_lm = dspy.settings.lm
+                    dspy.configure(lm=self.fallback_lm)
+                    result = generator(**kwargs)
+                    # Switch back to primary
+                    dspy.configure(lm=original_lm)
+                    return result
+                except Exception as fallback_error:
+                    self.logger.error(f"Fallback DSPy model also failed: {fallback_error}")
+                    # Switch back to primary
+                    dspy.configure(lm=original_lm)
+                    raise
+            else:
+                raise
+    
+    def _setup_pydantic_ai(self):
+        """Setup Pydantic AI for structured output validation with fallback support"""
+        try:
+            # Create models with fallback if Anthropic is available
+            if ANTHROPIC_AVAILABLE and self.anthropic_api_key:
+                # Primary OpenAI model
+                openai_model = OpenAIModel(self.model_name)
+                # Fallback Anthropic model
+                anthropic_model = AnthropicModel(self.anthropic_model_name)
+                # Create fallback model (tries OpenAI first, then Anthropic)
+                model = FallbackModel(openai_model, anthropic_model)
+                self.logger.info(f"Initialized fallback model: {self.model_name} -> {self.anthropic_model_name}")
+            else:
+                # Use only OpenAI if Anthropic is not available
+                model = f'openai:{self.model_name}'
+                if not ANTHROPIC_AVAILABLE:
+                    self.logger.warning("Anthropic not available - install with: poetry add anthropic")
+                self.logger.info(f"Initialized single model: {self.model_name}")
+            
             # Brand identity agent with structured output
             self.brand_identity_agent = Agent(
-                f'openai:{self.model_name}',
+                model,
                 output_type=BrandIdentityOutput,
                 system_prompt="""You are a professional brand identity designer specializing in creating cohesive, market-ready brand identities.
 
@@ -126,15 +194,17 @@ For taglines: Keep under 6 words, make them impactful and easy to remember."""
             # Step 1: Use DSPy for optimized content generation
             context = request.additional_context or f"Professional {request.industry} company"
             
-            # Generate colors with DSPy optimization
-            colors_result = self.color_generator(
+            # Generate colors with DSPy optimization and fallback
+            colors_result = self._try_dspy_with_fallback(
+                self.color_generator,
                 company_name=request.company_name,
                 industry=request.industry,
                 context=context
             )
             
-            # Generate tagline with DSPy optimization
-            tagline_result = self.tagline_generator(
+            # Generate tagline with DSPy optimization and fallback
+            tagline_result = self._try_dspy_with_fallback(
+                self.tagline_generator,
                 company_name=request.company_name,
                 industry=request.industry,
                 context=context
@@ -156,78 +226,49 @@ For taglines: Keep under 6 words, make them impactful and easy to remember."""
             
             result = await self.brand_identity_agent.run(final_prompt)
             
-            self.logger.info(f"Successfully generated brand identity: {result.data.name}")
-            return result.data
+            self.logger.info(f"Successfully generated brand identity: {result.output.name}")
+            return result.output
             
         except Exception as e:
             self.logger.error(f"Error generating brand identity: {e}")
-            # Fallback: Create basic brand identity
-            return await self._generate_fallback_brand_identity(request)
+            raise
     
-    async def _generate_fallback_brand_identity(self, request: BrandRequest) -> BrandIdentityOutput:
-        """Fallback brand identity generation"""
-        import uuid
-        from datetime import datetime
-        
-        # Simple fallback colors by industry
-        industry_colors = {
-            "technology": "blue, white, silver",
-            "healthcare": "blue, white, green", 
-            "finance": "navy, gold, white",
-            "food": "red, orange, white",
-            "education": "blue, white, orange",
-            "retail": "red, white, black"
-        }
-        
-        # Simple fallback taglines by industry
-        industry_taglines = {
-            "technology": "Innovation Forward",
-            "healthcare": "Care Excellence",
-            "finance": "Trust & Growth", 
-            "food": "Fresh Quality",
-            "education": "Learn & Grow",
-            "retail": "Quality Service"
-        }
-        
-        colors = industry_colors.get(request.industry.lower(), "blue, white, gray")
-        tagline = industry_taglines.get(request.industry.lower(), "Excellence Delivered")
-        
-        return BrandIdentityOutput(
-            id=uuid.uuid4(),
-            name=request.company_name,
-            industry=request.industry,
-            colors=colors,
-            tagline=tagline,
-            created_at=datetime.now().isoformat(),
-            is_complete=True
-        )
+
     
     async def generate_structured_output(self, prompt: str, output_type: type, **kwargs) -> any:
-        """Generate structured output using Pydantic AI"""
+        """Generate structured output using Pydantic AI with fallback support"""
         try:
+            # Create model for dynamic agent with fallback if available
+            if ANTHROPIC_AVAILABLE and self.anthropic_api_key:
+                openai_model = OpenAIModel(self.model_name)
+                anthropic_model = AnthropicModel(self.anthropic_model_name)
+                model = FallbackModel(openai_model, anthropic_model)
+            else:
+                model = f'openai:{self.model_name}'
+            
             # Create dynamic agent for the output type
             dynamic_agent = Agent(
-                f'openai:{self.model_name}',
+                model,
                 output_type=output_type,
                 system_prompt=kwargs.get('system_prompt', "Generate structured response according to the specified format.")
             )
             
             result = await dynamic_agent.run(prompt)
-            return result.data
+            return result.output
             
         except Exception as e:
             self.logger.error(f"Error generating structured output: {e}")
             raise
     
     async def generate_text(self, prompt: str, **kwargs) -> str:
-        """Generate text using DSPy optimization"""
+        """Generate text using DSPy optimization with fallback support"""
         try:
             class TextGeneration(dspy.Signature):
                 prompt: str = dspy.InputField()
                 response: str = dspy.OutputField()
             
             text_generator = dspy.ChainOfThought(TextGeneration)
-            result = text_generator(prompt=prompt)
+            result = self._try_dspy_with_fallback(text_generator, prompt=prompt)
             return result.response
             
         except Exception as e:
