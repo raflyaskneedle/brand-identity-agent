@@ -21,7 +21,7 @@ async def lifespan(app: FastAPI):
     logger.info(
         f"Starting {config.app_name} v{config.app_version}",
         extra={
-            "environment": config.environment,
+            "environment": config.app_env,
             "debug": config.debug,
             "host": config.api_host,
             "port": config.api_port
@@ -52,7 +52,7 @@ async def root():
         message=f"Welcome to {config.app_name}",
         data={
             "version": config.app_version,
-            "environment": config.environment,
+            "environment": config.app_env,
             "docs_url": "/docs"
         }
     )

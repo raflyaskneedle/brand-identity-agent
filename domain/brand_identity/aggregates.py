@@ -43,16 +43,7 @@ class BrandIdentityAggregate:
         """Check if brand identity is complete"""
         return self.brand_identity.is_valid()
     
-    def get_summary(self) -> dict:
-        """Get brand summary"""
-        return {
-            "name": self.brand_identity.name,
-            "industry": self.brand_identity.industry,
-            "colors": self.brand_identity.colors,
-            "tagline": self.brand_identity.tagline,
-            "is_complete": self.is_complete(),
-            "generation_steps": len(self.generation_history)
-        }
+
     
     def _validate_brand_exists(self) -> None:
         """Validate brand has been initialized"""
