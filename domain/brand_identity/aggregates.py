@@ -39,6 +39,16 @@ class BrandIdentityAggregate:
         self.brand_identity.tagline = tagline
         self._add_to_history("Updated tagline")
     
+    def update_research_data(self, company_name: str, industry: str) -> None:
+        """Update brand identity with research data"""
+        self.brand_identity.name = company_name
+        self.brand_identity.industry = industry
+        self._add_to_history(f"Updated with research data: {company_name} in {industry} industry")
+    
+    def complete_generation(self) -> None:
+        """Mark the brand generation as complete"""
+        self._add_to_history("Brand generation completed")
+    
     def is_complete(self) -> bool:
         """Check if brand identity is complete"""
         return self.brand_identity.is_valid()

@@ -183,11 +183,6 @@ For taglines: Keep under 6 words, make them impactful and easy to remember."""
             raise
     
     async def generate_brand_identity(self, request: BrandRequest) -> BrandIdentityOutput:
-        """
-        Generate complete brand identity using hybrid approach:
-        1. DSPy generates optimized colors and tagline with reasoning
-        2. Pydantic AI structures and validates the final output
-        """
         try:
             self.logger.info(f"Generating brand identity for {request.company_name} in {request.industry}")
             

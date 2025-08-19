@@ -1,119 +1,125 @@
 import time
 from domain.brand_identity.aggregates import BrandIdentityAggregate
-from infrastructure.agents.brand_identity.brand_identity_agent import BrandIdentityAgent, BrandRequest
+from domain.brand_identity.entities import BrandIdentity
+from infrastructure.agents.brand_identity.workflow import BrandResearchWorkflow
 from .dtos import GenerateBrandRequest, BrandIdentityOutput, BrandGenerationResponse
-from common.exceptions import BusinessRuleError, LLMServiceError
+from common.exceptions import LLMServiceError
 from common.logging import ApplicationLogger
 
 
 class BrandGenerationService:
     """
     Brand Identity Generation Service
-    Uses specialized BrandIdentityAgent (Pydantic AI + DSPy hybrid) for optimal results
-    
-    Future: Can be extended to use multiple specialized agents:
-    - LogoDesignAgent, WebsiteContentAgent, SocialMediaAgent, etc.
+    Uses A2A (Agent-to-Agent) orchestration for comprehensive brand generation from website URLs:
+    - Deep Research Agent: Web search and company intelligence gathering
+    - Brand Identity Agent: Brand creation from research findings
     """
     
-    def __init__(self, model: str = "gpt-4o-mini"):
-        # Direct agent usage - simpler and more explicit
-        self.brand_agent = BrandIdentityAgent(model=model)
+    def __init__(self, model: str = "gpt-4o"):
+        # Initialize A2A research workflow
+        self.research_workflow = BrandResearchWorkflow(model=model)
         self.model = model
         self.logger = ApplicationLogger.get_logger(__name__)
     
     async def generate_brand_identity(self, request: GenerateBrandRequest) -> BrandGenerationResponse:
         """
-        Generate a complete brand identity using specialized brand identity AI agent
+        Generate a complete brand identity from website URL using A2A research workflow
         """
         start_time = time.time()
         
-        agent_name = self.brand_agent.get_agent_name()
-        self.logger.info(f"Starting brand generation for {request.company_name} in {request.industry} using {agent_name}")
-        
-        try:
-            # Create aggregate to manage business rules
-            aggregate = BrandIdentityAggregate(workspace_org_id="default")
-            
-            # Initialize brand
-            self.logger.debug("Initializing brand identity")
-            aggregate.initialize_brand(request.company_name, request.industry)
-            
-            # Convert to agent request format
-            agent_request = BrandRequest(
-                company_name=request.company_name,
-                industry=request.industry,
-                additional_context=getattr(request, 'additional_context', None)
-            )
-            
-            # Use specialized brand identity agent
-            return await self._generate_with_brand_agent(agent_request, aggregate, start_time)
-                
-        except ValueError as e:
-            # Business rule violations
-            self.logger.warning(f"Business rule violation: {str(e)}")
-            raise BusinessRuleError(
-                rule=str(e),
-                context={
-                    "company_name": request.company_name,
-                    "industry": request.industry
-                }
-            ) from e
-        except Exception as e:
-            # LLM or other service errors
-            self.logger.error(f"Error during brand generation: {str(e)}")
-            ApplicationLogger.log_exception(self.logger, e, {
-                "operation": "generate_brand_identity",
-                "company_name": request.company_name,
-                "industry": request.industry
-            })
-            raise LLMServiceError(
-                provider="PydanticAI",
-                operation="generate_brand_identity",
-                reason=str(e)
-            ) from e
-    
-    async def _generate_with_brand_agent(self, request: BrandRequest, aggregate: BrandIdentityAggregate, start_time: float) -> BrandGenerationResponse:
-        """Generate using specialized brand identity agent"""
-        self.logger.info("Using specialized brand identity agent")
-        
-        # Generate complete brand identity with specialized agent
-        brand_start = time.time()
-        brand_result = await self.brand_agent.generate_brand_identity(request)
-        brand_duration = (time.time() - brand_start) * 1000
-        
-        ApplicationLogger.log_service_call(
-            self.logger, "BrandIdentityAgent", "generate_brand_identity", brand_duration, True,
-            {"company": request.company_name, "industry": request.industry, "model": self.model}
-        )
-        
-        # Set the generated data on the aggregate
-        aggregate.set_colors(brand_result.colors)
-        aggregate.set_tagline(brand_result.tagline)
-        
-        # Create final output DTO using the structured result
-        brand_output = BrandIdentityOutput(
-            id=aggregate.brand_identity.id,
-            name=aggregate.brand_identity.name,
-            industry=aggregate.brand_identity.industry,
-            colors=brand_result.colors,  # Already validated!
-            tagline=brand_result.tagline,  # Already validated!
-            created_at=aggregate.brand_identity.created_at,
-            is_complete=aggregate.is_complete()
-        )
-        
-        total_duration = (time.time() - start_time) * 1000
         self.logger.info(
-            f"Successfully generated brand identity for {request.company_name} using structured outputs",
+            f"Starting A2A brand generation from website",
             extra={
-                "brand_id": str(brand_output.id),
-                "duration_ms": total_duration,
-                "is_complete": brand_output.is_complete,
-                "approach": "structured"
+                "operation": "generate_brand_from_website",
+                "website_url": request.website_url,
+                "workflow": f"BrandResearchWorkflow-A2A-{self.model}",
+                "model": self.model
             }
         )
         
-        return BrandGenerationResponse(
-            success=True,
-            brand_identity=brand_output,
-            message=f"Successfully generated brand identity for {request.company_name} using {self.model} model"
-        )
+        try:
+            # Create domain aggregate for tracking
+            aggregate = BrandIdentityAggregate(
+                workspace_org_id="default-workspace",
+                brand_identity=BrandIdentity()
+            )
+            
+            return await self._generate_with_research_workflow(request, aggregate, start_time)
+            
+        except Exception as e:
+            total_duration = int((time.time() - start_time) * 1000)
+            self.logger.error(
+                f"Unexpected error: {str(e)}",
+                extra={
+                    "operation": "generate_brand_from_website",
+                    "website_url": request.website_url,
+                    "duration_ms": total_duration,
+                    "error_type": type(e).__name__
+                }
+            )
+            
+            raise LLMServiceError(
+                provider="PydanticAI-A2A",
+                operation="generate_brand_from_website",
+                reason=str(e)
+            )
+    
+    async def _generate_with_research_workflow(self, request: GenerateBrandRequest, 
+                                             aggregate: BrandIdentityAggregate, 
+                                             start_time: float) -> BrandGenerationResponse:
+        """Execute A2A research workflow"""
+        workflow_name = self.research_workflow.get_workflow_name()
+        
+        try:
+            self.logger.info(
+                f"Executing A2A workflow: {workflow_name}",
+                extra={
+                    "website_url": request.website_url,
+                    "workflow_step": "research_and_generate"
+                }
+            )
+            
+            # Execute A2A workflow: Website URL → Research → Brand Identity
+            workflow_result = await self.research_workflow.execute_workflow(request.website_url)
+            
+            # Update aggregate with final results
+            aggregate.update_research_data(
+                company_name=workflow_result.research_data.company_name,
+                industry=workflow_result.research_data.industry
+            )
+            aggregate.complete_generation()
+            
+            total_duration = int((time.time() - start_time) * 1000)
+            
+            self.logger.info(
+                f"A2A workflow completed successfully: {workflow_result.brand_identity.name}",
+                extra={
+                    "operation": "generate_brand_from_website",
+                    "company_name": workflow_result.research_data.company_name,
+                    "industry": workflow_result.research_data.industry,
+                    "website_url": request.website_url,
+                    "workflow": workflow_name,
+                    "duration_ms": total_duration,
+                    "is_complete": workflow_result.brand_identity.is_complete,
+                    "approach": "a2a_research_workflow"
+                }
+            )
+            
+            return BrandGenerationResponse(
+                success=True,
+                brand_identity=workflow_result.brand_identity,
+                message=f"Successfully generated brand identity for {workflow_result.research_data.company_name} using A2A research workflow with {self.model} model"
+            )
+            
+        except Exception as e:
+            total_duration = int((time.time() - start_time) * 1000)
+            self.logger.error(
+                f"A2A workflow failed: {str(e)}",
+                extra={
+                    "website_url": request.website_url,
+                    "workflow": workflow_name,
+                    "duration_ms": total_duration,
+                    "error_type": type(e).__name__
+                }
+            )
+            raise

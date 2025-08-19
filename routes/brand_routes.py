@@ -18,15 +18,23 @@ logger = ApplicationLogger.get_logger(__name__)
 @router.post("/generate", response_model=SuccessResponse[BrandGenerationResponse])
 @handle_exceptions
 async def generate_brand_identity(request: GenerateBrandRequest):
-    logger.info(f"Brand identity generation request for {request.company_name} in {request.industry}")
+    """
+    Generate brand identity from company website URL using A2A research workflow
     
-    # Use default hybrid agent (DSPy + Pydantic AI)
+    This endpoint uses Agent-to-Agent orchestration:
+    1. Deep Research Agent searches the web for company information
+    2. Brand Identity Agent creates a brand based on research findings
+    """
+    logger.info(f"A2A brand generation request for website: {request.website_url}")
+    
     service = BrandGenerationService()
     result = await service.generate_brand_identity(request)
     
-    logger.info(f"Brand identity generated for {request.company_name}")
-    
+    logger.info("A2A brand identity generated from website research")
     return ResponseBuilder.success(
         data=result,
-        message=f"Brand identity generated successfully for {request.company_name}"
+        message="Brand identity generated successfully from website research"
     )
+
+
+
