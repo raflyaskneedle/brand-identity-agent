@@ -2,7 +2,7 @@ from pydantic import BaseModel, Field
 from typing import Optional, List
 from uuid import UUID
 from datetime import datetime
-
+from infrastructure.agents.market_analyst_agent import MarketResearchData
 
 class GenerateBrandRequest(BaseModel):
     """Request to generate a new brand identity from website URL"""
@@ -37,8 +37,17 @@ class BrandIdentityOutput(BaseModel):
     is_complete: bool = Field(..., description="Whether brand is complete")
 
 
+class MarketResearchOutput(BaseModel):
+    """Market research output"""
+    brand_name: str = Field(..., description="Brand name")
+    category: str = Field(..., description="Industry category")
+    sub_category: str = Field(..., description="Sub-category")
+    industry_vertical: str = Field(..., description="Industry vertical")
+    markets: List[str] = Field(..., description="Target markets")
+
 class BrandGenerationResponse(BaseModel):
     """Response from brand generation service"""
     success: bool = Field(..., description="Whether generation was successful")
     brand_identity: Optional[BrandIdentityOutput] = Field(None, description="Generated brand identity")
+    market_research: Optional[MarketResearchData] = Field(None, description="Market research data")
     message: str = Field(..., description="Human-readable result message")

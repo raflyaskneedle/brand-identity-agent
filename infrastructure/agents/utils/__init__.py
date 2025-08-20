@@ -1,6 +1,7 @@
 """
-Agent Utilities
-Shared utilities and helpers for agents
-Future: Agent communication protocols, shared prompts, etc.
+Utils package for AI agents infrastructure
 """
-# Future agent utilities will go here
+
+from .logfire_config import configure_logfire
+
+__all__ = ["configure_logfire"]
