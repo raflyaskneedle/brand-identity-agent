@@ -1,13 +1,13 @@
 # Brand Identity Agent
 
-An AI-powered brand identity generation service that creates comprehensive brand identities from company website URLs using Agent-to-Agent (A2A) orchestration and clean architecture principles.
+An AI-powered brand identity generation service that creates comprehensive brand identities from company website URLs using Pydantic AI agents and clean architecture principles.
 
 ## 🎯 Purpose
 
 This service automatically generates complete brand identities by:
-1. **Researching** companies through their website URLs
-2. **Analyzing** company information, industry, and market position
-3. **Creating** cohesive brand identities with colors, taglines, and positioning
+1. **Market Research** - Analyzing companies through their website URLs using MarketAnalystAgent
+2. **Brand Creation** - Generating cohesive brand identities with colors, taglines, and positioning using BrandIdentityAgent
+3. **Structured Output** - Delivering categorized market research and brand identity data
 
 ## 🏗️ Architecture
 
@@ -35,106 +35,54 @@ Built with **Onion Architecture** (Clean Architecture) principles:
 - **Domain Layer**: Core business entities and rules
 - **Infrastructure Layer**: AI agents, external service integrations
 
-## 🤖 Agent-to-Agent (A2A) Workflow
 
-The system uses **Pydantic AI** for Agent-to-Agent orchestration with a sophisticated multi-agent workflow:
+### Agent Implementation Details
 
-```mermaid
-flowchart TD
-    A[🌐 Website URL Input] --> B[🎯 A2A Orchestrator Agent]
-    
-    B --> C[🔍 Deep Research Agent]
-    C --> D[🌍 Web Search & Analysis]
-    C --> E[🏢 Company Intelligence]
-    C --> F[📊 Industry Analysis]
-    C --> G[🎯 Market Positioning]
-    
-    D --> H[📋 Research Data Compilation]
-    E --> H
-    F --> H
-    G --> H
-    
-    H --> I[🎨 Brand Identity Agent]
-    I --> J[🎨 Brand Colors Generation]
-    I --> K[💬 Tagline Creation]
-    I --> L[📍 Brand Positioning]
-    I --> M[🏷️ Brand Name Refinement]
-    
-    J --> N[✨ Brand Identity Output]
-    K --> N
-    L --> N
-    M --> N
-    
-    H --> O[📊 Research Output]
-    N --> P[🎯 Complete Brand Package]
-    O --> P
-    
-    B -.-> Q[📝 Workflow Coordination]
-    Q -.-> C
-    Q -.-> I
-    
-    style A fill:#e1f5fe
-    style B fill:#fff3e0
-    style C fill:#f3e5f5
-    style I fill:#e8f5e8
-    style P fill:#fff9c4
-    
-    classDef agent fill:#ffecb3,stroke:#ff8f00,stroke-width:2px,color:#000000
-    classDef output fill:#c8e6c9,stroke:#4caf50,stroke-width:2px,color:#000000
-    classDef process fill:#e1bee7,stroke:#9c27b0,stroke-width:2px,color:#000000
-    
-    class B,C,I agent
-    class N,O,P output
-    class D,E,F,G,H,J,K,L,M process
-```
+#### 1. **MarketAnalystAgent** 🔍
+Implemented in `infrastructure/agents/market_analyst_agent.py` with 4-phase analysis:
 
-### Agent Flow Details
+- **Phase 1**: Initial market analysis using base agent
+- **Phase 2**: Strategic prompt generation for deeper insights
+- **Phase 3**: Deep research with web scraping capabilities
+- **Phase 4**: Final synthesis and categorization
 
-#### 1. **A2A Orchestrator Agent** 🎯
-- Coordinates the entire workflow
-- Manages agent-to-agent communication
-- Ensures data consistency between agents
-- Uses OpenAI Responses API with built-in web search
+**Output Structure**: `MarketResearchData` with:
+- `brand_name`: Official brand name
+- `category`: Primary product category
+- `sub_category`: Specific product subcategory
+- `industry_vertical`: Broader industry classification
+- `markets`: Target markets list
 
-#### 2. **Deep Research Agent** 🔍
-The Deep Research Agent is a specialized A2A component that performs comprehensive company intelligence gathering:
+#### 2. **BrandIdentityAgent** 🎨
+Implemented in `infrastructure/agents/brand_identity_agent.py`:
 
-- **Web Search & Analysis**: Uses OpenAI Responses API with built-in web search to crawl and analyze company websites
-- **Company Intelligence**: Extracts business model, core services, company values, and mission statements
-- **Industry Analysis**: Identifies market trends, competitive landscape, and industry positioning
-- **Market Positioning**: Determines target audience, unique value propositions, and competitive advantages
-- **Data Synthesis**: Compiles research findings into structured data for the Brand Identity Agent
+- **Input**: Market research data from MarketAnalystAgent
+- **Processing**: Creates comprehensive brand identity using GPT-4o
+- **Output**: `BrandIdentityData` with colors, tagline, personality, visual style, tone of voice, and brand values
 
-**A2A Communication**: Passes structured research data to the Brand Identity Agent through Pydantic AI's agent-to-agent messaging system.
-
-#### 3. **Brand Identity Agent** 🎨
-The Brand Identity Agent receives research data from the Deep Research Agent and creates cohesive brand identities:
-
-- **Brand Colors**: Generates AI-powered color palettes based on industry analysis and company personality
-- **Tagline Creation**: Crafts compelling brand messaging that aligns with research insights
-- **Brand Positioning**: Develops market-aligned brand strategy based on competitive analysis
-- **Name Refinement**: Optimizes brand names for market fit and memorability
-- **Coherence Validation**: Ensures all brand elements work together harmoniously
-
-**A2A Integration**: Seamlessly receives research context from the Deep Research Agent, ensuring brand decisions are data-driven and market-informed.
+**Integration**: Uses Pydantic AI for structured output and Logfire for monitoring
 
 ### Workflow Execution
 ```
-Website URL → A2A Orchestrator → Research Agent → Brand Agent → Complete Brand
+Website URL → MarketAnalystAgent (4 phases) → BrandIdentityAgent → Complete Brand
 ```
 
 ## 🛠️ Technology Stack
 
 ### Core Framework
-- **FastAPI** - Modern Python web framework
-- **Pydantic** - Data validation and serialization
-- **Uvicorn** - ASGI server
+- **FastAPI** `^0.104.1` - Modern Python web framework
+- **Pydantic** `^2.5.0` - Data validation and serialization
+- **Uvicorn** `^0.24.0` - ASGI server with standard extras
 
 ### AI & Agents
-- **Pydantic AI** - Agent orchestration framework
-- **DSPy** - AI pipeline optimization
-- **OpenAI GPT-4** - Large Language Model
-- **A2A (Agent-to-Agent)** - Multi-agent coordination
+- **Pydantic AI Slim** `^0.7.3` - Agent orchestration framework
+- **DSPy AI** `^3.0.1` - AI pipeline optimization
+- **OpenAI** `^1.3.7` - GPT-4o Large Language Model
+- **Firecrawl** `^3.0.3` - Web scraping capabilities
+
+### Monitoring & Observability
+- **Logfire** `^4.3.3` - Pydantic monitoring and tracing
+- **Nest Asyncio** `^1.6.0` - Async event loop management
 
 ### Architecture & Patterns
 - **Onion Architecture** - Clean separation of concerns
@@ -143,36 +91,52 @@ Website URL → A2A Orchestrator → Research Agent → Brand Agent → Complete
 - **SOLID Principles** - Maintainable code design
 
 ### Development Tools
-- **Poetry** - Dependency management
-- **Pydantic Settings** - Configuration management
-- **Python Logging** - Structured logging
-- **Environment Variables** - Configuration
+- **Poetry** - Dependency management and packaging
+- **Pydantic Settings** `^2.1.0` - Configuration management
+- **Python Dotenv** `^1.0.0` - Environment variable loading
+- **Black** `^23.11.0` - Code formatting
+- **MyPy** `^1.7.1` - Static type checking
+- **Pytest** `^7.4.3` - Testing framework with async support
 
 ## 📁 Project Structure
 
 ```
 brand-identity-agent/
-├── application/           # Application Layer
+├── application/                    # Application Layer
 │   └── brand_generation/
-│       ├── services.py    # BrandGenerationService
-│       └── dtos.py        # Data Transfer Objects
-├── domain/               # Domain Layer
-│   └── brand_identity/
-│       ├── entities.py    # BrandIdentity entity
-│       └── aggregates.py  # Business rules & validation
-├── infrastructure/       # Infrastructure Layer
+│       ├── services.py            # BrandGenerationService
+│       └── dtos.py                # Data Transfer Objects
+├── domain/                        # Domain Layer
+│   ├── brand_identity/
+│   │   ├── entities.py            # BrandIdentity entity
+│   │   └── aggregates.py          # Business rules & validation
+│   └── market_research/
+│       ├── entities.py            # MarketResearch entity
+│       └── aggregates.py          # Market analysis rules
+├── infrastructure/                # Infrastructure Layer
 │   └── agents/
-│       ├── brand_identity/    # Brand creation agent
-│       ├── core/             # Shared agent utilities
-│       └── utils/            # Agent helper functions
-├── routes/               # API Layer
-│   └── brand_routes.py   # FastAPI endpoints
-├── common/               # Shared utilities
-│   ├── config.py         # Configuration management
-│   ├── logging.py        # Structured logging
-│   ├── exceptions.py     # Custom exceptions
-│   └── responses.py      # Response builders
-└── main.py              # Application entry point
+│       ├── market_analyst_agent.py    # Market research agent
+│       ├── brand_identity_agent.py    # Brand creation agent
+│       ├── base_agent.py              # Base agent class
+│       ├── prompts/
+│       │   ├── market_analyst_prompts.py
+│       │   └── brand_identity_prompts.py
+│       ├── tools/
+│       │   └── scrape_web.py          # Web scraping tools
+│       └── utils/
+│           └── logfire_config.py      # Logfire monitoring
+├── routes/                        # API Layer
+│   └── brand_routes.py           # FastAPI endpoints
+├── common/                        # Shared utilities
+│   ├── config.py                 # Configuration management
+│   ├── logging.py                # Structured logging
+│   ├── exceptions.py             # Custom exceptions
+│   ├── responses.py              # Response builders
+│   └── route_handlers.py         # Route decorators
+├── main.py                       # Application entry point
+├── pyproject.toml               # Poetry configuration
+├── .env.example                 # Environment variables template
+└── README.md                    # Project documentation
 ```
 
 ## 🚀 Key Features
@@ -185,14 +149,90 @@ brand-identity-agent/
 - **Configuration Management** - Environment-based settings
 - **API Documentation** - Auto-generated OpenAPI specs
 
+## ⚙️ Installation
+
+### Prerequisites
+
+- **Python** `>=3.10,<3.14`
+- **Poetry** for dependency management
+- **OpenAI API Key** for LLM access
+- **Logfire Token** (optional) for monitoring
+
+### 1. Clone Repository
+
+```bash
+git clone <repository-url>
+cd brand-identity-agent
+```
+
+### 2. Install Dependencies
+
+```bash
+# Install Poetry (if not already installed)
+curl -sSL https://install.python-poetry.org | python3 -
+
+# Install project dependencies
+poetry install
+
+# Install with AI dependencies
+poetry install --with ai
+
+# Install with development dependencies
+poetry install --with dev
+```
+
+### 3. Environment Configuration
+
+```bash
+# Copy environment template
+cp .env.example .env
+
+# Edit environment variables
+# Required:
+OPENAI_API_KEY=your-openai-api-key-here
+
+# Optional:
+LOGFIRE_TOKEN=your-logfire-token
+ANTHROPIC_API_KEY=your-anthropic-api-key
+```
+
+### 4. Run the Application
+
+```bash
+# Using Poetry
+poetry run python main.py
+
+# Or activate virtual environment
+poetry shell
+python main.py
+
+# Using Poetry script
+poetry run start
+```
+
+### 5. Access the API
+
+- **API Base URL**: `http://localhost:8000`
+- **Interactive Docs**: `http://localhost:8000/docs`
+- **OpenAPI Schema**: `http://localhost:8000/openapi.json`
+
 ## 🔧 Configuration
 
-The service uses environment-based configuration:
+Environment variables (see `.env.example`):
 
-- **OpenAI API Key** - For LLM access
-- **Logging Configuration** - Level, format, file output
-- **Server Settings** - Host, port, debug mode
-- **Model Selection** - GPT-4, Claude, etc.
+### Required
+- `OPENAI_API_KEY` - OpenAI API key for GPT-4o access
+- `LOGFIRE_TOKEN` - Pydantic Logfire monitoring token
+- `ANTHROPIC_API_KEY` - Anthropic API key (fallback)
+- `APP_NAME` - Application name (default: "Brand Identity Generator")
+- `APP_VERSION` - Application version (default: "1.0.0")
+- `APP_ENV` - Environment (development/production)
+- `DEBUG` - Debug mode (true/false)
+- `API_HOST` - Server host (default: "0.0.0.0")
+- `API_PORT` - Server port (default: 8000)
+- `API_RELOAD` - Auto-reload on changes (true/false)
+- `LOG_LEVEL` - Logging level (DEBUG/INFO/WARNING/ERROR)
+- `LOG_FORMAT` - Log format (json/text)
 
 ## 📊 API Endpoints
 
@@ -213,17 +253,21 @@ POST /api/brand-identities/generate
 {
     "success": true,
     "data": {
+        "success": true,
         "brand_identity": {
-            "name": "Company Name",
-            "industry": "Technology",
-            "colors": "blue, white, orange",
-            "tagline": "Innovation at its finest"
+            "id": "uuid-here",
+            "name": "Company Name"
         },
-        "research_data": {
-            "company_info": "...",
-            "industry_analysis": "..."
-        }
-    }
+        "market_research": {
+            "brand_name": "Company Name",
+            "category": "Technology",
+            "sub_category": "SaaS Platform",
+            "industry_vertical": "Software",
+            "markets": ["USA", "Europe"]
+        },
+        "message": "Brand identity generated successfully from website research"
+    },
+    "message": "Brand identity generated successfully from website research"
 }
 ```
 
