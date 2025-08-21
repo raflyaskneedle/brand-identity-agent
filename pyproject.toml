@@ -17,6 +17,7 @@ pydantic-ai-slim = "^0.7.3"
 dspy-ai = "^3.0.1"
 firecrawl-py = "^3.0.3"
 logfire = "^4.3.3"
+nest-asyncio = "^1.6.0"
 
 [tool.poetry.group.dev.dependencies]
 pytest = "^7.4.3"

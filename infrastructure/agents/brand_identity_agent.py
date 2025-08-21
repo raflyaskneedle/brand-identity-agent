@@ -4,11 +4,12 @@ Generates comprehensive brand identity from market research data
 """
 from pydantic_ai import Agent
 from pydantic_ai.models.openai import OpenAIModel
-from pydantic import BaseModel, Field
+from pydantic import BaseModel
 import logfire
 from common.config import config
 from common.logging import ApplicationLogger
 from .utils.logfire_config import log_agent_execution
+from .prompts import BRAND_IDENTITY_SYSTEM_PROMPT
 from pydantic_ai.providers.openai import OpenAIProvider
 
 class BrandIdentityData(BaseModel):
@@ -43,7 +44,7 @@ class BrandIdentityAgent:
         self.agent = Agent(
             model=openai_model,
             output_type=BrandIdentityData,
-            system_prompt=self._get_system_prompt()
+            system_prompt=BRAND_IDENTITY_SYSTEM_PROMPT
         )
 
     async def create_brand_identity(self, market_data) -> BrandIdentityData:
@@ -74,23 +75,7 @@ class BrandIdentityAgent:
                 span.record_exception(e)
                 raise
 
-    def _get_system_prompt(self) -> str:
-        """Get the system prompt for the brand identity agent"""
-        return """
-        You are a Senior Brand Strategist with expertise in creating comprehensive brand identities.
 
-        Your role is to analyze market research data and create authentic, differentiated brand identities
-        that resonate with target audiences and reflect the company's market position.
-
-        Focus on creating brand elements that:
-        - Differentiate from competitors in the market
-        - Authentically reflect the business model and industry
-        - Resonate emotionally with the target audience
-        - Are implementable across all brand touchpoints
-        - Create a cohesive and memorable brand experience
-
-        Return your analysis in the exact JSON format specified by the BrandIdentityData model.
-        """
 
     def _create_brand_identity_prompt(self, market_data) -> str:
         """Create comprehensive brand identity prompt based on market research"""
